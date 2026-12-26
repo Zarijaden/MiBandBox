@@ -23,7 +23,7 @@
 <script>
 import g from '../../../utils/g'
 import fluoroState from '../fluoroState'
-import { PALETTE } from '../../../utils/fluoroPalette'
+import { PALETTE, FLASH_COLORS } from '../../../utils/fluoroPalette'
 import life from '../../../utils/pageLife'
 
 // 计时器与当前色索引放模块作用域（本页同时只有一个实例）：
@@ -37,10 +37,15 @@ let offset = 0
 
 export default life({
   data: {
-    color: PALETTE[0],
+    color: '#FF0000',
     paused: false,
     interval: 120,
+    fxStyle: 'normal',
     ready: false
+  },
+  /** 当前效果使用的色表：普通 = 7 色快闪；平滑过渡 = 原 36 色色相渐变 */
+  palette() {
+    return this.fxStyle === 'smooth' ? PALETTE : FLASH_COLORS
   },
   onShow() {
     // 配置由设置页 push 前写入 fluoroState（globalThis，同步读），规避 KV 异步竞态。
@@ -59,6 +64,8 @@ export default life({
   },
   applyCfg(cfg) {
     if (cfg.interval === 240 || cfg.interval === 120 || cfg.interval === 60) this.interval = cfg.interval
+    this.fxStyle = cfg.style === 'smooth' ? 'smooth' : 'normal'
+    offset = 0
     g.screen.enter({ bright: cfg.bright !== false, keepOn: cfg.keepOn !== false })
     this.start()
   },
@@ -75,10 +82,13 @@ export default life({
   start() {
     this.stop()
     // 续播从暂停时的同一色接着走（offset 不清零，相位精确）
-    this.color = PALETTE[offset]
+    const list = this.palette()
+    if (offset >= list.length) offset = 0
+    this.color = list[offset]
     timer = setInterval(() => {
-      offset = (offset + 1) % PALETTE.length
-      this.color = PALETTE[offset]
+      const cur = this.fxStyle === 'smooth' ? PALETTE : FLASH_COLORS
+      offset = (offset + 1) % cur.length
+      this.color = cur[offset]
     }, this.interval)
     this.paused = false
   },

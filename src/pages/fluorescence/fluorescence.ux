@@ -25,7 +25,10 @@
     </div>
 
     <div class="go" @click="start"><text class="f goT">启动</text></div>
-    <text class="f hint">选择参数后点启动进入荧光棒</text>
+    <div class="f hint fxRow">
+      <div class="fxOpt {{ fxStyle === 'normal' ? 'fxOn' : '' }}" @click="setStyle('normal')"><text class="f fxT {{ fxStyle === 'normal' ? 'fxTOn' : '' }}">普通</text></div>
+      <div class="fxOpt {{ fxStyle === 'smooth' ? 'fxOn' : '' }}" @click="setStyle('smooth')"><text class="f fxT {{ fxStyle === 'smooth' ? 'fxTOn' : '' }}">平滑过渡</text></div>
+    </div>
     <backbtn></backbtn>
   </div></div>
 </template>
@@ -45,6 +48,12 @@
 .go { position: absolute; left: 26px; top: 368px; width: 160px; height: 48px; border-radius: 24px; background-color: #0D6EFF; align-items: center; justify-content: center; }
 .goT { font-size: 14px; color: #FFFFFF; }
 .hint { position: absolute; left: 6px; top: 436px; width: 200px; text-align: center; font-size: 14px; color: rgba(255,255,255,0.55); }
+/* 效果选择：复用 .hint 的绝对定位盒（各机型 profile 只替换 .hint 的 left/top/width），内部改成两个胶囊 */
+.fxRow { height: 24px; flex-direction: row; align-items: center; justify-content: center; }
+.fxOpt { height: 24px; padding: 0px 10px; margin: 0px 4px; border-radius: 12px; align-items: center; justify-content: center; background-color: #1A1A1A; }
+.fxOn { background-color: #0D6EFF; }
+.fxT { font-size: 13px; color: rgba(255,255,255,0.6); }
+.fxTOn { color: #FFFFFF; }
 </style>
 
 <script>
@@ -57,6 +66,8 @@ export default life({
     _ck: null,
     clock: '--:--',
     interval: 120,
+    // 效果：normal = 普通（7 色快闪，移植自 Smart Box）；smooth = 平滑过渡（原 36 色色相渐变）
+    fxStyle: 'normal',
     bright: true,
     keepOn: true,
     dirty: false,
@@ -74,6 +85,7 @@ export default life({
       const cfg = g.kv.get('fluoroCfg', null)
       if (cfg && typeof cfg === 'object') {
         if (cfg.interval === 240 || cfg.interval === 120 || cfg.interval === 60) this.interval = cfg.interval
+        if (cfg.style === 'normal' || cfg.style === 'smooth') this.fxStyle = cfg.style
         if (typeof cfg.bright === 'boolean') this.bright = cfg.bright
         if (typeof cfg.keepOn === 'boolean') this.keepOn = cfg.keepOn
       }
@@ -90,6 +102,11 @@ export default life({
     this.dirty = true
     this.interval = v
   },
+  setStyle(v) {
+    g.haptic.short()
+    this.dirty = true
+    this.fxStyle = v
+  },
   setBright(v) {
     g.haptic.short()
     this.dirty = true
@@ -104,7 +121,7 @@ export default life({
     g.haptic.short()
     // 配置经 fluoroState（globalThis）同步传给 play 页，规避 KV 异步读写竞态；
     // KV 仅供下次进入时“记住上次选择”，push 前立即落盘
-    const cfg = { interval: this.interval, bright: this.bright, keepOn: this.keepOn }
+    const cfg = { interval: this.interval, bright: this.bright, keepOn: this.keepOn, style: this.fxStyle }
     fluoroState.cfg = cfg
     g.kv.init(() => {
       if (!this.$valid) return

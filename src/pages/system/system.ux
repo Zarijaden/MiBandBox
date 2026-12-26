@@ -7,7 +7,10 @@
     <glowbg opacity="0.60"></glowbg>
     <pagehead title="系统信息" clock="{{ clock }}"></pagehead>
     <div class="card glassCard">
-      <text class="f cardTitle">本机信息</text>
+      <div class="f cardTitle tabs">
+        <div class="tab {{ tab === 'device' ? 'tabOn' : '' }}" @click="showDevice"><text class="f tabT">本机</text></div>
+        <div class="tab {{ tab === 'sys' ? 'tabOn' : '' }}" @click="showSys"><text class="f tabT">系统</text></div>
+      </div>
       <div class="row" for="{{ rows }}">
         <text class="f k">{{ $item.k }}</text>
         <text class="f v">{{ $item.v }}</text>
@@ -22,15 +25,26 @@
 @import '../../common/styles/theme.css';
 .card { position: absolute; left: 3px; top: 84px; width: 206px; height: 354px; border-radius: 26px; padding: 10px 16px 6px 16px; flex-direction: column; }
 .cardTitle { width: 174px; height: 26px; line-height: 26px; font-size: 16px; color: #0D6EFF; }
+.tabs { flex-direction: row; align-items: center; }
+.tab { height: 24px; padding: 0px 10px; margin-right: 8px; border-radius: 12px; background-color: rgba(255,255,255,0.08); align-items: center; justify-content: center; }
+.tabOn { background-color: #0D6EFF; }
+.tabT { font-size: 13px; color: #FFFFFF; }
 .row { width: 174px; height: 26px; flex-direction: row; align-items: center; justify-content: space-between; }
 .k { width: 74px; font-size: 14px; color: rgba(255,255,255,0.5); }
 .v { width: 100px; text-align: right; font-size: 14px; color: #FFFFFF; text-overflow: ellipsis; lines: 1; }
 </style>
 
 <script>
+/* global aiot */
 import g from '../../utils/g'
 import device from '@system.device'
 import life from '../../utils/pageLife'
+
+// 两个页签的行数据放模块级（本页同时只有一个实例）：
+// Vela 页面对象不允许 data 与 private 并存，且异步回调要读最新数组，
+// 所以数据源放这里，data.rows 只保存当前页签的快照给模板 for 渲染。
+let devRows = []
+let sysRows = []
 
 function gb(n) {
   if (!n && n !== 0) return '—'
@@ -50,24 +64,74 @@ function mask(s) {
   return str.slice(0, 4) + '••' + str.slice(-4)
 }
 
+function val(v) {
+  if (v === undefined || v === null || v === '') return '—'
+  return String(v)
+}
+
+function newDeviceRows() {
+  return [
+    { k: '设备类型', v: '读取中' },
+    { k: '品牌', v: '—' },
+    { k: '型号', v: '—' },
+    { k: '系统', v: '—' },
+    { k: '平台版本', v: '—' },
+    { k: '地区', v: '—' },
+    { k: '屏幕宽度', v: '—' },
+    { k: '屏幕高度', v: '—' },
+    { k: '屏幕密度', v: '—' },
+    { k: '屏幕形状', v: '—' },
+    { k: '设备标识', v: '—' },
+    { k: '总存储', v: '—' }
+  ]
+}
+
+// 系统页签：对齐 Smart Box 系统资讯的「系统」分类，取值来自 device.getInfo
+// + Vela 引擎全局 aiot（uname / platform / versions），引擎不提供时降级为 —
+function newSysRows() {
+  return [
+    { k: '系统', v: '读取中' },
+    { k: '系统版本', v: '—' },
+    { k: '系统版本号', v: '—' },
+    { k: '平台版本', v: '—' },
+    { k: '平台版本号', v: '—' },
+    { k: 'API 支援', v: '—' },
+    { k: '平台', v: '—' },
+    { k: '架构', v: '—' },
+    { k: '编译版本', v: '—' },
+    { k: 'JS 引擎', v: '—' },
+    { k: 'libuv 版本', v: '—' }
+  ]
+}
+
+/** 读引擎信息；aiot 是引擎注入的全局对象，缺失/异常一律静默降级 */
+function readEngine() {
+  const out = { platform: '', machine: '', build: '', engine: '', uv: '' }
+  try {
+    if (typeof aiot !== 'undefined' && aiot) {
+      out.platform = val(aiot.platform === undefined || aiot.platform === null ? '' : aiot.platform)
+      if (typeof aiot.uname === 'function') {
+        const u = aiot.uname() || {}
+        out.machine = val(u.machine)
+        out.build = val(u.version)
+      }
+      const vs = aiot.versions || {}
+      out.engine = val(vs.engine)
+      out.uv = val(vs.uv)
+    }
+  } catch (e) {}
+  for (const key in out) {
+    if (!out[key]) out[key] = '—'
+  }
+  return out
+}
+
 export default life({
   data: {
     _ck: null,
     clock: '--:--',
-    rows: [
-      { k: '设备类型', v: '读取中' },
-      { k: '品牌', v: '—' },
-      { k: '型号', v: '—' },
-      { k: '系统', v: '—' },
-      { k: '平台版本', v: '—' },
-      { k: '地区', v: '—' },
-      { k: '屏幕宽度', v: '—' },
-      { k: '屏幕高度', v: '—' },
-      { k: '屏幕密度', v: '—' },
-      { k: '屏幕形状', v: '—' },
-      { k: '设备标识', v: '—' },
-      { k: '总存储', v: '—' }
-    ],
+    tab: 'device',
+    rows: [],
     timer: null
   },
   onShow() {
@@ -84,48 +148,81 @@ export default life({
   onDestroy() {
     if (this._ck) { g.clock.unsub(this._ck); this._ck = null }
   },
+  showDevice() {
+    g.haptic.short()
+    this.tab = 'device'
+    this.rows = devRows.slice()
+  },
+  showSys() {
+    g.haptic.short()
+    this.tab = 'sys'
+    this.rows = sysRows.slice()
+  },
+  sync() {
+    if (!this.$valid) return
+    this.rows = (this.tab === 'sys' ? sysRows : devRows).slice()
+  },
   load() {
-    const rows = this.rows.slice()
+    devRows = newDeviceRows()
+    sysRows = newSysRows()
+    this.sync()
     const page = this
+
+    const eng = readEngine()
+    sysRows[6].v = eng.platform
+    sysRows[7].v = eng.machine
+    sysRows[8].v = eng.build
+    sysRows[9].v = eng.engine
+    sysRows[10].v = eng.uv
+    this.sync()
+
     device.getInfo({
       success: (d) => {
         if (!page.$valid) return
-        rows[0] = { k: '设备类型', v: d.deviceType || 'watch' }
-        rows[1] = { k: '品牌', v: d.brand || '—' }
-        rows[2] = { k: '型号', v: d.model || '—' }
-        rows[3] = { k: '系统', v: (d.osType || '—') + ' ' + (d.osVersionName || '') }
-        rows[4] = { k: '平台版本', v: (d.platformVersionName || '—') + ' / ' + (d.platformVersionCode || '—') }
-        rows[5] = { k: '地区', v: (d.language || '—') + ' · ' + (d.region || '—') }
-        rows[6] = { k: '屏幕宽度', v: (d.screenWidth || '—') + ' px' }
-        rows[7] = { k: '屏幕高度', v: (d.screenHeight || '—') + ' px' }
-        rows[8] = { k: '屏幕密度', v: String(d.screenDensity || '—') }
-        rows[9] = { k: '屏幕形状', v: d.screenShape || '—' }
-        page.rows = rows.slice()
+        devRows[0] = { k: '设备类型', v: d.deviceType || 'watch' }
+        devRows[1] = { k: '品牌', v: d.brand || '—' }
+        devRows[2] = { k: '型号', v: d.model || '—' }
+        devRows[3] = { k: '系统', v: (d.osType || '—') + ' ' + (d.osVersionName || '') }
+        devRows[4] = { k: '平台版本', v: (d.platformVersionName || '—') + ' / ' + (d.platformVersionCode || '—') }
+        devRows[5] = { k: '地区', v: (d.language || '—') + ' · ' + (d.region || '—') }
+        devRows[6] = { k: '屏幕宽度', v: (d.screenWidth || '—') + ' px' }
+        devRows[7] = { k: '屏幕高度', v: (d.screenHeight || '—') + ' px' }
+        devRows[8] = { k: '屏幕密度', v: String(d.screenDensity || '—') }
+        devRows[9] = { k: '屏幕形状', v: d.screenShape || '—' }
+
+        sysRows[0] = { k: '系统', v: val(d.osType) }
+        sysRows[1] = { k: '系统版本', v: val(d.osVersionName) }
+        sysRows[2] = { k: '系统版本号', v: val(d.osVersionCode) }
+        sysRows[3] = { k: '平台版本', v: val(d.platformVersionName) }
+        sysRows[4] = { k: '平台版本号', v: val(d.platformVersionCode) }
+        const api = d.APILevel !== undefined && d.APILevel !== null ? d.APILevel : d.apiLevel
+        sysRows[5] = { k: 'API 支援', v: val(api) }
+        page.sync()
       },
       fail: () => {}
     })
     device.getDeviceId({
       success: (d) => {
         if (!page.$valid) return
-        rows[10] = { k: '设备标识', v: mask(d.deviceId) }
-        this.rows = rows.slice()
+        devRows[10] = { k: '设备标识', v: mask(d.deviceId) }
+        page.sync()
       },
       fail: () => {
         if (!page.$valid) return
-        rows[10] = { k: '设备标识', v: '不可用' }
-        this.rows = rows.slice()
+        devRows[10] = { k: '设备标识', v: '不可用' }
+        page.sync()
       }
     })
     device.getTotalStorage({
       success: (d) => {
         if (!page.$valid) return
-        rows[11] = { k: '总存储', v: gb(d.totalStorage) }
-        this.rows = rows.slice()
+        devRows[11] = { k: '总存储', v: gb(d.totalStorage) }
+        page.sync()
       },
       fail: () => {
         if (!page.$valid) return
-        rows[11] = { k: '总存储', v: '不可用' }
-        this.rows = rows.slice()
+        devRows[11] = { k: '总存储', v: '不可用' }
+        page.sync()
       }
     })
   }

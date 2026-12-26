@@ -1,0 +1,319 @@
+<import name="pagehead" src="../../components/PageHead.ux"></import>
+<import name="backbtn" src="../../components/BackBtn.ux"></import>
+
+<template>
+  <div class="page"><div class="napWrap" if="{{ !awake }}"><text class="napLoadT">加载中…</text></div><div class="napWrap" if="{{ awake }}">
+    <pagehead title="心率分析" clock="{{ clock }}"></pagehead>
+
+    <text class="f label" style="left: {{ leftX }}px; top: {{ labelTop }}px; width: {{ cardW }}px;">当前心率</text>
+    <div class="hrRow" style="left: {{ leftX }}px; top: {{ hrTop }}px; width: {{ cardW }}px;">
+      <text class="f hrNum" style="height: {{ hrLine }}px; line-height: {{ hrLine }}px; font-size: {{ hrFont }}px;">{{ hrText }}</text>
+      <text class="f hrUnit">BPM</text>
+    </div>
+    <text class="f status" style="left: {{ leftX }}px; top: {{ statusTop }}px; width: {{ cardW }}px;">{{ status }}</text>
+
+    <div class="stats glassRow" style="left: {{ leftX }}px; top: {{ statsTop }}px; width: {{ cardW }}px; height: {{ statsH }}px;">
+      <div class="statCell"><text class="f statK">平均</text><text class="f statV">{{ avgText }}</text></div>
+      <div class="statCell"><text class="f statK">最低</text><text class="f statV">{{ minText }}</text></div>
+      <div class="statCell"><text class="f statK">最高</text><text class="f statV">{{ maxText }}</text></div>
+    </div>
+
+    <div class="bars" style="left: {{ barsLeft }}px; top: {{ barsTop }}px; width: {{ innerW }}px; height: {{ barsH }}px;">
+      <div class="barCell" for="{{ bars }}" style="width: {{ barCellW }}px;"><div class="bar" style="height: {{ $item.h }}px; background-color: {{ $item.c }};"></div></div>
+    </div>
+
+    <div class="btn" style="left: {{ btnLeft }}px; top: {{ btnTop }}px; width: {{ btnW }}px; height: {{ btnH }}px;" @click="toggle"><text class="f btnT">{{ btnText }}</text></div>
+
+    <scroll class="txtScroll" scroll-y="true" bounces="true" style="left: {{ leftX }}px; top: {{ txtTop }}px; width: {{ cardW }}px; height: {{ txtH }}px;">
+      <div class="txtInner" style="width: {{ cardW }}px; height: {{ txtInnerH }}px;">
+        <text class="f analysis" style="width: {{ innerW }}px; margin-left: 16px; margin-right: 16px;">{{ analysis }}</text>
+      </div>
+    </scroll>
+
+    <backbtn></backbtn>
+  </div></div>
+</template>
+
+<style>
+@import '../../common/styles/theme.css';
+.label { position: absolute; height: 18px; line-height: 18px; text-align: center; font-size: 13px; color: rgba(255,255,255,0.55); }
+.hrRow { position: absolute; flex-direction: row; align-items: flex-end; justify-content: center; }
+.hrNum { color: #FF5A5F; font-weight: bold; }
+.hrUnit { font-size: 13px; color: rgba(255,255,255,0.55); margin-left: 4px; margin-bottom: 8px; }
+.status { position: absolute; height: 20px; line-height: 20px; text-align: center; font-size: 13px; color: rgba(255,255,255,0.72); text-overflow: ellipsis; lines: 1; }
+.stats { position: absolute; flex-direction: row; align-items: center; border-radius: 16px; }
+.statCell { flex: 1; height: 100%; flex-direction: column; align-items: center; justify-content: center; }
+.statK { font-size: 12px; color: rgba(255,255,255,0.5); }
+.statV { font-size: 17px; color: #FFFFFF; }
+.bars { position: absolute; flex-direction: row; align-items: flex-end; justify-content: space-between; }
+.barCell { height: 100%; align-items: center; justify-content: flex-end; }
+.bar { width: 100%; border-radius: 3px; }
+.btn { position: absolute; border-radius: 21px; background-color: #E5484D; align-items: center; justify-content: center; }
+.btnT { font-size: 15px; color: #FFFFFF; }
+.txtScroll { position: absolute; }
+.txtInner { flex-direction: column; flex-shrink: 0; }
+.analysis { font-size: 13px; line-height: 20px; color: rgba(255,255,255,0.82); }
+</style>
+
+<script>
+import g from '../../utils/g'
+import health from '@service.health'
+import hrLib from '../../utils/hrAnalyze'
+import textMetrics from '../../utils/textMetrics'
+import life from '../../utils/pageLife'
+import { SCREEN, SAFE } from '../../common/layout.js'
+
+const W = SCREEN.w
+const TOP = SAFE.contentTop || 92
+const BOT = SAFE.contentBottom || 466
+const CARD_W = SAFE.cardW || 206
+const LEFT = Math.round((W - CARD_W) / 2)
+const INNER_W = CARD_W - 32
+const AVAIL_H = BOT - TOP
+const COMPACT = AVAIL_H < 330
+const BAR_COUNT = 20
+
+// 纵向节奏：从 contentTop 顺序往下排，分析文本滚动区吃掉剩余高度
+const LABEL_TOP = TOP + 2
+const HR_TOP = LABEL_TOP + 18
+const HR_LINE = 46
+const STATUS_TOP = HR_TOP + HR_LINE
+const STATS_TOP = STATUS_TOP + 22
+const STATS_H = COMPACT ? 44 : 46
+const BARS_TOP = STATS_TOP + STATS_H + 8
+const BARS_H = COMPACT ? 34 : 44
+const BTN_TOP = BARS_TOP + BARS_H + 8
+const BTN_H = 40
+const BTN_W = Math.min(172, CARD_W - 32)
+const BTN_LEFT = Math.round((W - BTN_W) / 2)
+const TXT_TOP = BTN_TOP + BTN_H + 8
+const TXT_H = Math.max(24, BOT - 4 - TXT_TOP)
+const BAR_CELL_W = Math.floor(INNER_W / BAR_COUNT)
+const IDLE_TEXT = '点击「开始检测」后会每秒读取一次心率，连续采样（最多保留最近 20 次），自动给出平均 / 最低 / 最高、波动与异常值分析结果。'
+
+// 计时器与采样缓冲放模块级（本页同时只有一个实例；Vela 页面对象不允许 data 与 private 并存）
+let timer = null
+let samples = []
+
+function readHr() {
+  try {
+    if (health && typeof health.getHr === 'function') {
+      const r = health.getHr()
+      if (typeof r === 'number') return r > 0 ? Math.round(r) : 0
+      if (r && typeof r === 'object') {
+        const v = r.value !== undefined ? r.value : (r.hr !== undefined ? r.hr : r.heartRate)
+        if (typeof v === 'number' && v > 0) return Math.round(v)
+      }
+    }
+  } catch (e) {}
+  return 0
+}
+
+function hasHrApi() {
+  try {
+    if (!health) return false
+    return typeof health.getHr === 'function' || typeof health.getRecentSamples === 'function'
+  } catch (e) {
+    return false
+  }
+}
+
+/** 取一下当前心率并回调 0 或 bpm：优先同步 getHr()（Smart Box 同款），
+ *  没有时退回 Vela 文档的 getRecentSamples(DATA_TYPES.HEART_RATE) */
+function pollHr(cb) {
+  if (health && typeof health.getHr === 'function') {
+    cb(readHr())
+    return
+  }
+  try {
+    if (health && typeof health.getRecentSamples === 'function') {
+      const types = health.DATA_TYPES
+      const dt = types && types.HEART_RATE !== undefined ? types.HEART_RATE : 0
+      health.getRecentSamples({
+        dataTypes: [dt],
+        success: (res) => {
+          let v = 0
+          if (res && res.length) {
+            const item = res[0]
+            const d = item && item.data !== undefined ? item.data : item
+            const raw = d && d.value !== undefined ? d.value : d
+            if (typeof raw === 'number' && raw > 0) v = Math.round(raw)
+          }
+          cb(v)
+        },
+        fail: () => { cb(0) }
+      })
+      return
+    }
+  } catch (e) {}
+  cb(0)
+}
+
+/** 最近 20 次采样 → 柱状条：空槽 3px 灰；正常采样按 40..160 bpm 映射；异常值橙色 */
+function buildBars(list) {
+  const n = list.length
+  const bounds = hrLib.outlierBounds(list)
+  let max = 0
+  for (let i = 0; i < n; i++) if (list[i] > max) max = list[i]
+  const bars = []
+  for (let i = 0; i < BAR_COUNT; i++) {
+    const src = i - (BAR_COUNT - n)
+    if (src < 0) {
+      bars.push({ h: 3, c: '#263147' })
+      continue
+    }
+    const v = list[src]
+    let k = (v - 40) / 120
+    if (k < 0.06) k = 0.06
+    if (k > 1) k = 1
+    const out = bounds.enabled && (v < bounds.low || v > bounds.high)
+    bars.push({ h: Math.max(4, Math.round(BARS_H * k)), c: out ? '#FFB020' : '#FF5A5F' })
+  }
+  return bars
+}
+
+export default life({
+  data: {
+    _ck: null,
+    clock: '--:--',
+    running: false,
+    hrText: '--',
+    status: '待机 · 点开始检测',
+    btnText: '开始检测',
+    avgText: '--',
+    minText: '--',
+    maxText: '--',
+    bars: [],
+    analysis: IDLE_TEXT,
+    txtInnerH: 80,
+    // 运行期几何（按当前机型 profile 的 SCREEN/SAFE 在 onShow 写入）
+    cardW: CARD_W,
+    innerW: INNER_W,
+    leftX: LEFT,
+    labelTop: LABEL_TOP,
+    hrTop: HR_TOP,
+    hrLine: HR_LINE,
+    hrFont: 40,
+    statusTop: STATUS_TOP,
+    statsTop: STATS_TOP,
+    statsH: STATS_H,
+    barsLeft: LEFT + 16,
+    barsTop: BARS_TOP,
+    barsH: BARS_H,
+    barCellW: BAR_CELL_W,
+    btnTop: BTN_TOP,
+    btnH: BTN_H,
+    btnW: BTN_W,
+    btnLeft: BTN_LEFT,
+    txtTop: TXT_TOP,
+    txtH: TXT_H
+  },
+  onShow() {
+    this.setupGeo()
+    this.clock = g.time.formatClock(new Date())
+    const page = this
+    if (this._ck) { g.clock.unsub(this._ck); this._ck = null }
+    this._ck = (s) => { if (page.$valid) page.clock = s }
+    g.clock.sub(this._ck)
+    if (!this.running) {
+      this.btnText = '开始检测'
+      this.bars = buildBars(samples)
+      this.status = samples.length ? ('已停止 · 共 ' + samples.length + ' 次采样') : '待机 · 点开始检测'
+      this.applyText(IDLE_TEXT)
+    }
+  },
+  onHide() {
+    if (this._ck) { g.clock.unsub(this._ck); this._ck = null }
+    this.stopTimer()
+  },
+  onDestroy() {
+    if (this._ck) { g.clock.unsub(this._ck); this._ck = null }
+    this.stopTimer()
+  },
+  setupGeo() {
+    this.cardW = CARD_W
+    this.innerW = INNER_W
+    this.leftX = LEFT
+    this.labelTop = LABEL_TOP
+    this.hrTop = HR_TOP
+    this.hrLine = HR_LINE
+    this.statusTop = STATUS_TOP
+    this.statsTop = STATS_TOP
+    this.statsH = STATS_H
+    this.barsLeft = LEFT + 16
+    this.barsTop = BARS_TOP
+    this.barsH = BARS_H
+    this.barCellW = BAR_CELL_W
+    this.btnTop = BTN_TOP
+    this.btnH = BTN_H
+    this.btnW = BTN_W
+    this.btnLeft = BTN_LEFT
+    this.txtTop = TXT_TOP
+    this.txtH = TXT_H
+  },
+  applyText(txt) {
+    this.analysis = txt
+    const h = textMetrics.textHeight(txt, INNER_W, 13, 20)
+    this.txtInnerH = Math.max(TXT_H, h + 12)
+  },
+  stopTimer() {
+    if (timer) {
+      clearInterval(timer)
+      timer = null
+    }
+    if (this.running) {
+      this.running = false
+      this.btnText = '开始检测'
+      if (g.screen) g.screen.leave()
+    }
+  },
+  toggle() {
+    g.haptic.short()
+    if (this.running) {
+      this.stopTimer()
+      this.status = samples.length ? ('已停止 · 共 ' + samples.length + ' 次采样') : '待机 · 点开始检测'
+      return
+    }
+    if (!hasHrApi()) {
+      this.status = '当前设备不支持心率读取'
+      return
+    }
+    samples = []
+    this.running = true
+    this.btnText = '停止检测'
+    this.hrText = '--'
+    this.avgText = '--'
+    this.minText = '--'
+    this.maxText = '--'
+    this.bars = buildBars(samples)
+    this.status = '检测中…请保持佩戴'
+    this.applyText(IDLE_TEXT)
+    if (g.screen) g.screen.enter({ bright: false, keepOn: true })
+    const page = this
+    timer = setInterval(() => { page.tick() }, 1000)
+    this.tick()
+  },
+  tick() {
+    if (!this.$valid || !this.running) return
+    const page = this
+    pollHr((v) => {
+      if (!page.$valid || !page.running) return
+      if (v > 0) {
+        samples.push(v)
+        if (samples.length > BAR_COUNT) samples.shift()
+        page.hrText = String(v)
+        const st = hrLib.stats(samples)
+        const an = hrLib.analyze(samples)
+        page.avgText = Math.round(st.average) + ''
+        page.minText = String(st.min)
+        page.maxText = String(st.max)
+        page.bars = buildBars(samples)
+        page.status = '检测中 · 已采样 ' + st.count + ' 次'
+        page.applyText(an.text ? an.text.replace(/\s+$/, '') : IDLE_TEXT)
+      } else {
+        page.status = '检测中…未读到心率，请保持佩戴'
+      }
+    })
+  }
+})
+</script>

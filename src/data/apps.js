@@ -4,7 +4,7 @@
 const apps = [
   { id: 'calculator', name: '计算器', route: '/pages/calculator', icon: '/common/icons/calculator.png', desc: '四则运算 · 开方' },
   { id: 'notebook', name: '笔记本', route: '/pages/notebook/list', icon: '/common/icons/notebook.png', desc: '随手记 · 本地保存' },
-  { id: 'fluorescence', name: '荧光棒', route: '/pages/fluorescence', icon: '/common/icons/fluorescence.png', desc: '彩色循环 · 氛围' },
+  { id: 'fluorescence', name: '荧光棒', route: '/pages/fluorescence', icon: '/common/icons/fluorescence.png', desc: '普通快闪 · 平滑过渡' },
   { id: 'daysmatter', name: '目标日', route: '/pages/daysmatter/list', icon: '/common/icons/daysmatter.png', desc: '倒数 · 纪念日' },
   { id: 'calendar', name: '日历', route: '/pages/calendar', icon: '/common/icons/calendar.png', desc: '农历 · 周数' },
   { id: 'sentence', name: '每日一言', route: '/pages/sentence', icon: '/common/icons/sentence.png', desc: '一句话 · 换一条' },
@@ -53,7 +53,9 @@ const apps = [
   { id: 'stock', name: '股指行情', route: '/pages/stock', icon: '/common/icons/stock.png', desc: 'A 股 · 港美股 · 自选' },
   { id: 'exchange', name: '汇率换算', route: '/pages/exchange', icon: '/common/icons/exchange.png', desc: '参考汇率 · 离线换算' },
   { id: 'hot', name: '热搜榜', route: '/pages/hot', icon: '/common/icons/hot.png', desc: '多平台榜单 · 轻阅读' },
-  { id: 'rss', name: 'RSS 阅读', route: '/pages/rss/list', icon: '/common/icons/rss.png', desc: '订阅精选 · 离线阅读' }
+  { id: 'rss', name: 'RSS 阅读', route: '/pages/rss/list', icon: '/common/icons/rss.png', desc: '订阅精选 · 离线阅读' },
+  { id: 'moon', name: '月相', route: '/pages/moon', icon: '/common/icons/moon.png', desc: '农历 · 月相盈亏' },
+  { id: 'hr', name: '心率分析', route: '/pages/hr', icon: '/common/icons/hr.png', desc: '心率采样 · 趋势分析' }
 ]
 
 export default apps

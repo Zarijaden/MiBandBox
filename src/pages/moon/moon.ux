@@ -1,0 +1,145 @@
+<import name="pagehead" src="../../components/PageHead.ux"></import>
+<import name="backbtn" src="../../components/BackBtn.ux"></import>
+
+<template>
+  <div class="page"><div class="napWrap" if="{{ !awake }}"><text class="napLoadT">加载中…</text></div><div class="napWrap" if="{{ awake }}">
+    <pagehead title="月相" clock="{{ clock }}"></pagehead>
+
+    <text class="f dateLine" style="left: {{ leftX }}px; top: {{ dateTop }}px; width: {{ cardW }}px;">{{ dateText }}</text>
+    <image class="moonImg" src="{{ moonSrc }}" style="left: {{ moonLeft }}px; top: {{ moonTop }}px; width: {{ moonSize }}px; height: {{ moonSize }}px;"></image>
+    <text class="f phaseName" style="left: {{ leftX }}px; top: {{ phaseTop }}px; width: {{ cardW }}px;">{{ phaseName }}</text>
+    <text class="f lunarText" style="left: {{ leftX }}px; top: {{ lunarTop }}px; width: {{ cardW }}px;">{{ lunarText }}</text>
+
+    <div class="navBtn" style="left: {{ leftX }}px; top: {{ navTop }}px; width: {{ btnW }}px;" @click="prevDay"><text class="f chev">‹</text></div>
+    <div class="navBtn" style="left: {{ rightX }}px; top: {{ navTop }}px; width: {{ btnW }}px;" @click="nextDay"><text class="f chev">›</text></div>
+
+    <backbtn></backbtn>
+  </div></div>
+</template>
+
+<style>
+@import '../../common/styles/theme.css';
+/* 几何全部由 SCREEN / SAFE 运行期算出（模板内联），新页面无需在各机型 profile 里逐条加替换对 */
+.dateLine { position: absolute; height: 24px; line-height: 24px; text-align: center; font-size: 16px; color: rgba(255,255,255,0.72); text-overflow: ellipsis; lines: 1; }
+.moonImg { position: absolute; }
+.phaseName { position: absolute; height: 24px; line-height: 24px; text-align: center; font-size: 18px; color: #FFFFFF; text-overflow: ellipsis; lines: 1; }
+.lunarText { position: absolute; height: 22px; line-height: 22px; text-align: center; font-size: 14px; color: #9FC4FF; text-overflow: ellipsis; lines: 1; }
+.navBtn { position: absolute; height: 42px; border-radius: 21px; background-color: #1A1A1A; align-items: center; justify-content: center; }
+.chev { font-size: 26px; color: #FFFFFF; }
+</style>
+
+<script>
+import g from '../../utils/g'
+import lunarUtil from '../../utils/lunar'
+import life from '../../utils/pageLife'
+import { SCREEN, SAFE } from '../../common/layout.js'
+
+const W = SCREEN.w
+const TOP = SAFE.contentTop || 92
+const BOT = SAFE.contentBottom || 466
+const CARD_W = SAFE.cardW || 206
+const LEFT = Math.round((W - CARD_W) / 2)
+const MOON_SIZE = Math.max(96, Math.min(CARD_W - 48, 158))
+const MOON_TOP = TOP + 36
+const PHASE_TOP = MOON_TOP + MOON_SIZE + 6
+const LUNAR_TOP = PHASE_TOP + 26
+const NAV_TOP = Math.max(LUNAR_TOP + 28, BOT - 58)
+const BTN_W = Math.floor((CARD_W - 12) / 2)
+
+/** 农历日 → 月相名（按朔望月粗略分段，与原应用 1..30 张图一一对应） */
+function phaseNameOf(day) {
+  if (day === 1) return '新月'
+  if (day <= 6) return '娥眉月'
+  if (day <= 8) return '上弦月'
+  if (day <= 14) return '盈凸月'
+  if (day <= 16) return '满月'
+  if (day <= 22) return '亏凸月'
+  if (day <= 24) return '下弦月'
+  return '残月'
+}
+
+export default life({
+  data: {
+    _ck: null,
+    clock: '--:--',
+    year: 2026,
+    month: 1,
+    day: 1,
+    dateText: '',
+    lunarText: '',
+    phaseName: '',
+    moonface: 1,
+    moonSrc: '/common/moon/1.png',
+    cardW: CARD_W,
+    leftX: LEFT,
+    moonSize: MOON_SIZE,
+    moonLeft: Math.round((W - MOON_SIZE) / 2),
+    dateTop: TOP + 4,
+    moonTop: MOON_TOP,
+    phaseTop: PHASE_TOP,
+    lunarTop: LUNAR_TOP,
+    navTop: NAV_TOP,
+    btnW: BTN_W,
+    rightX: LEFT + CARD_W - BTN_W
+  },
+  onShow() {
+    this.setupGeo()
+    const now = new Date()
+    this.showDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
+    this.clock = g.time.formatClock(now)
+    const page = this
+    if (this._ck) { g.clock.unsub(this._ck); this._ck = null }
+    this._ck = (s) => { if (page.$valid) page.clock = s }
+    g.clock.sub(this._ck)
+  },
+  onHide() {
+    if (this._ck) { g.clock.unsub(this._ck); this._ck = null }
+  },
+  onDestroy() {
+    if (this._ck) { g.clock.unsub(this._ck); this._ck = null }
+  },
+  setupGeo() {
+    this.cardW = CARD_W
+    this.leftX = LEFT
+    this.moonSize = MOON_SIZE
+    this.moonLeft = Math.round((W - MOON_SIZE) / 2)
+    this.dateTop = TOP + 4
+    this.moonTop = MOON_TOP
+    this.phaseTop = PHASE_TOP
+    this.lunarTop = LUNAR_TOP
+    this.navTop = NAV_TOP
+    this.btnW = BTN_W
+    this.rightX = LEFT + CARD_W - BTN_W
+  },
+  showDate(y, m, d) {
+    this.year = y
+    this.month = m
+    this.day = d
+    this.dateText = y + '年' + m + '月' + d + '日'
+    const lunar = lunarUtil.solarToLunar(y, m, d)
+    if (lunar) {
+      this.moonface = lunar.day
+      this.moonSrc = '/common/moon/' + lunar.day + '.png'
+      this.phaseName = phaseNameOf(lunar.day)
+      this.lunarText = (lunar.isLeap ? '闰' : '') + lunar.monthName + '月' + lunar.dayName + ' · ' + lunar.ganZhi + '年'
+    } else {
+      this.moonface = 1
+      this.moonSrc = '/common/moon/1.png'
+      this.phaseName = '农历不可用'
+      this.lunarText = ''
+    }
+  },
+  shiftDay(delta) {
+    const dt = new Date(this.year, this.month - 1, this.day)
+    dt.setDate(dt.getDate() + delta)
+    this.showDate(dt.getFullYear(), dt.getMonth() + 1, dt.getDate())
+    g.haptic.short()
+  },
+  prevDay() {
+    this.shiftDay(-1)
+  },
+  nextDay() {
+    this.shiftDay(1)
+  }
+})
+</script>

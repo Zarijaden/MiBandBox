@@ -50,6 +50,9 @@
     },
     {
       "name": "system.interconnect"
+    },
+    {
+      "name": "service.health"
     }
   ],
   "config": {
@@ -353,6 +356,12 @@
       },
       "pages/rss/read": {
         "component": "read"
+      },
+      "pages/moon": {
+        "component": "moon"
+      },
+      "pages/hr": {
+        "component": "hr"
       }
     }
   }
