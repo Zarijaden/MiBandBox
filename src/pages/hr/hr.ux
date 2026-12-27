@@ -3,7 +3,7 @@
 
 <template>
   <div class="page"><div class="napWrap" if="{{ !awake }}"><text class="napLoadT">加载中…</text></div><div class="napWrap" if="{{ awake }}">
-    <pagehead title="心率监测" clock="{{ clock }}"></pagehead>
+    <pagehead title="心率分析" clock="{{ clock }}"></pagehead>
 
     <div class="hrRow" style="left: {{ leftX }}px; top: {{ hrTop }}px; width: {{ cardW }}px; height: {{ hrLine }}px;">
       <text class="f hrNum" style="height: {{ hrLine }}px; line-height: {{ hrLine }}px; font-size: {{ hrFont }}px;">{{ hrText }}</text>
@@ -92,10 +92,14 @@ const SW_LABEL_W = CARD_W - 14 - 14 - 32
 const SW_STATE_W = 32
 const BAR_CELL_W = Math.floor(INNER_W / BAR_COUNT)
 
-// 计时器、采样缓冲、KV 脏标记放模块级（本页同时只有一个实例）
+// 计时器、采样缓冲、KV 脏标记与心跳节拍器放模块级（本页同时只有一个实例）
 let timer = null
 let samples = []
 let vibDirty = false
+let hrBpm = 0        // 最近一次有效心率，决定心跳震动节拍
+let missCount = 0    // 连续无效采样次数（超过 6 次视为信号丢失）
+let beatTimer = null
+let beatRunning = false
 
 function readHr() {
   try {
@@ -179,6 +183,43 @@ function beatVibrate() {
   } catch (e) {}
 }
 
+/** 停掉心跳节拍器（不改 hrBpm） */
+function stopBeat() {
+  beatRunning = false
+  if (beatTimer) {
+    clearTimeout(beatTimer)
+    beatTimer = null
+  }
+}
+
+/**
+ * 心跳节拍器（照 Smart Box：间隔 = 60000 / bpm 毫秒，逐拍递归 setTimeout）。
+ * 每拍之后重新按最新 hrBpm 排下一拍，心率变化后下一拍起就用新频率；
+ * 不是每次采样都震，而是按心率频率持续震动。
+ */
+function scheduleBeat() {
+  if (!beatRunning || hrBpm <= 0) return
+  const ms = Math.max(200, Math.round(60000 / hrBpm))
+  beatTimer = setTimeout(() => {
+    beatTimer = null
+    if (!beatRunning || hrBpm <= 0) return
+    beatVibrate()
+    scheduleBeat()
+  }, ms)
+}
+
+/** 是否该震：检测中 + 本页开关开 + 有有效心率；否则立刻停表 */
+function syncBeat(page) {
+  if (page.running && page.vibOn && hrBpm > 0) {
+    if (!beatRunning) {
+      beatRunning = true
+      scheduleBeat()
+    }
+  } else {
+    stopBeat()
+  }
+}
+
 export default life({
   data: {
     _ck: null,
@@ -231,6 +272,7 @@ export default life({
       g.kv.init(() => {
         if (!page.$valid || vibDirty) return
         page.vibOn = g.kv.get('hrVib', true) !== false
+        syncBeat(page)
       })
     } catch (e) {}
   },
@@ -270,6 +312,9 @@ export default life({
       clearInterval(timer)
       timer = null
     }
+    stopBeat()
+    hrBpm = 0
+    missCount = 0
     if (this.running) {
       this.running = false
       this.btnText = '开始检测'
@@ -280,6 +325,7 @@ export default life({
     this.vibOn = !this.vibOn
     vibDirty = true
     g.haptic.short()
+    syncBeat(this)
     try {
       g.kv.init(() => {
         if (!this.$valid) return
@@ -300,6 +346,9 @@ export default life({
     }
     this.note = ''
     samples = []
+    hrBpm = 0
+    missCount = 0
+    stopBeat()
     this.running = true
     this.btnText = '停止检测'
     this.hrText = '--'
@@ -318,6 +367,8 @@ export default life({
     pollHr((v) => {
       if (!page.$valid || !page.running) return
       if (v > 0) {
+        missCount = 0
+        hrBpm = v
         samples.push(v)
         if (samples.length > BAR_COUNT) samples.shift()
         const st = hrLib.stats(samples)
@@ -326,7 +377,13 @@ export default life({
         page.minText = String(st.min)
         page.maxText = String(st.max)
         page.bars = buildBars(samples)
-        if (page.vibOn) beatVibrate()
+        syncBeat(page)
+      } else {
+        missCount++
+        if (missCount > 6 && hrBpm > 0) {
+          hrBpm = 0
+          stopBeat()
+        }
       }
     })
   }
