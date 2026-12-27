@@ -55,7 +55,7 @@ const apps = [
   { id: 'hot', name: '热搜榜', route: '/pages/hot', icon: '/common/icons/hot.png', desc: '多平台榜单 · 轻阅读' },
   { id: 'rss', name: 'RSS 阅读', route: '/pages/rss/list', icon: '/common/icons/rss.png', desc: '订阅精选 · 离线阅读' },
   { id: 'moon', name: '月相', route: '/pages/moon', icon: '/common/icons/moon.png', desc: '农历 · 月相盈亏' },
-  { id: 'hr', name: '心率分析', route: '/pages/hr', icon: '/common/icons/hr.png', desc: '心率采样 · 趋势分析' }
+  { id: 'hr', name: '心率监测', route: '/pages/hr', icon: '/common/icons/hr.png', desc: '实时心率 · 心跳震动' }
 ]
 
 export default apps
