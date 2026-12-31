@@ -5,30 +5,31 @@
   <div class="page"><div class="napWrap" if="{{ !awake }}"><text class="napLoadT">加载中…</text></div><div class="napWrap" if="{{ awake }}">
     <pagehead title="荧光棒" clock="{{ clock }}"></pagehead>
 
-    <text class="f label l1">变色速度</text>
-    <div class="segs s1">
+    <text class="f label l1" style="top: {{ l1Top }}px;">变色速度</text>
+    <div class="segs s1" style="top: {{ s1Top }}px;">
       <div class="seg" style="background-color: {{ interval === 240 ? '#0D6EFF' : 'transparent' }};" @click="setSpeed(240)"><text class="f segT">慢</text></div>
       <div class="seg" style="background-color: {{ interval === 120 ? '#0D6EFF' : 'transparent' }};" @click="setSpeed(120)"><text class="f segT">中</text></div>
       <div class="seg" style="background-color: {{ interval === 60 ? '#0D6EFF' : 'transparent' }};" @click="setSpeed(60)"><text class="f segT">快</text></div>
     </div>
 
-    <text class="f label l2">高亮屏幕</text>
-    <div class="segs s2">
+    <text class="f label l2" style="top: {{ l2Top }}px;">高亮屏幕</text>
+    <div class="segs s2" style="top: {{ s2Top }}px;">
       <div class="seg" style="background-color: {{ bright ? '#0D6EFF' : 'transparent' }};" @click="setBright(true)"><text class="f segT">开</text></div>
       <div class="seg" style="background-color: {{ bright ? 'transparent' : '#0D6EFF' }};" @click="setBright(false)"><text class="f segT">关</text></div>
     </div>
 
-    <text class="f label l3">阻止熄屏</text>
-    <div class="segs s3">
+    <text class="f label l3" style="top: {{ l3Top }}px;">阻止熄屏</text>
+    <div class="segs s3" style="top: {{ s3Top }}px;">
       <div class="seg" style="background-color: {{ keepOn ? '#0D6EFF' : 'transparent' }};" @click="setKeepOn(true)"><text class="f segT">开</text></div>
       <div class="seg" style="background-color: {{ keepOn ? 'transparent' : '#0D6EFF' }};" @click="setKeepOn(false)"><text class="f segT">关</text></div>
     </div>
 
-    <div class="go" @click="start"><text class="f goT">启动</text></div>
-    <div class="f hint fxRow">
+    <div class="f hint fxRow" style="top: {{ fxTop }}px;">
       <div class="fxOpt {{ fxStyle === 'normal' ? 'fxOn' : '' }}" @click="setStyle('normal')"><text class="f fxT {{ fxStyle === 'normal' ? 'fxTOn' : '' }}">普通</text></div>
-      <div class="fxOpt {{ fxStyle === 'smooth' ? 'fxOn' : '' }}" @click="setStyle('smooth')"><text class="f fxT {{ fxStyle === 'smooth' ? 'fxTOn' : '' }}">平滑过渡</text></div>
+      <div class="fxOpt {{ fxStyle === 'flash' ? 'fxOn' : '' }}" @click="setStyle('flash')"><text class="f fxT {{ fxStyle === 'flash' ? 'fxTOn' : '' }}">快闪</text></div>
     </div>
+
+    <div class="go" style="top: {{ goTop }}px;" @click="start"><text class="f goT">启动</text></div>
     <backbtn></backbtn>
   </div></div>
 </template>
@@ -48,11 +49,11 @@
 .go { position: absolute; left: 26px; top: 368px; width: 160px; height: 48px; border-radius: 24px; background-color: #0D6EFF; align-items: center; justify-content: center; }
 .goT { font-size: 14px; color: #FFFFFF; }
 .hint { position: absolute; left: 6px; top: 436px; width: 200px; text-align: center; font-size: 14px; color: rgba(255,255,255,0.55); }
-/* 效果选择：复用 .hint 的绝对定位盒（各机型 profile 只替换 .hint 的 left/top/width），内部改成两个胶囊 */
-.fxRow { height: 24px; flex-direction: row; align-items: center; justify-content: center; }
-.fxOpt { height: 24px; padding: 0px 10px; margin: 0px 4px; border-radius: 12px; align-items: center; justify-content: center; background-color: #1A1A1A; }
+/* 效果选择：复用 .hint 的绝对定位盒（各机型 profile 只替换 .hint 的 left/top/width，top 由内联样式按 SAFE 覆盖），内部改成两个胶囊 */
+.fxRow { height: 36px; flex-direction: row; align-items: center; justify-content: center; }
+.fxOpt { height: 36px; padding: 0px 14px; margin: 0px 5px; border-radius: 18px; align-items: center; justify-content: center; background-color: #1A1A1A; }
 .fxOn { background-color: #0D6EFF; }
-.fxT { font-size: 13px; color: rgba(255,255,255,0.6); }
+.fxT { font-size: 14px; color: rgba(255,255,255,0.6); }
 .fxTOn { color: #FFFFFF; }
 </style>
 
@@ -60,18 +61,42 @@
 import g from '../../utils/g'
 import fluoroState from './fluoroState'
 import life from '../../utils/pageLife'
+import { SAFE } from '../../common/layout.js'
+
+// 纵向几何统一按当前机型 SAFE 内容区排布：三组设置 + 效果选择（在启动键上方）+ 启动键；
+// 圆屏内容区较矮时自动收紧间距，避免按钮重叠/超出可视区。
+const TOP = SAFE.contentTop || 92
+const BOT = SAFE.contentBottom || 466
+const GROUP_H = 68 // 标签 22 + 间距 2 + 分段条 44
+const FX_H = 36
+const GO_H = 48
+const BASE_H = GROUP_H * 3 + FX_H + GO_H
+const GAP = Math.max(2, Math.floor(((BOT - TOP) - BASE_H) / 4))
+const G1 = TOP
+const G2 = G1 + GROUP_H + GAP
+const G3 = G2 + GROUP_H + GAP
+const FX_TOP = G3 + GROUP_H + GAP
+const GO_TOP = FX_TOP + FX_H + GAP
 
 export default life({
   data: {
     _ck: null,
     clock: '--:--',
     interval: 120,
-    // 效果：normal = 普通（7 色快闪，移植自 Smart Box）；smooth = 平滑过渡（原 36 色色相渐变）
+    // 效果：normal = 普通（原有 36 色色相渐变/平滑过渡，默认）；flash = 快闪（7 色高饱和跳变）
     fxStyle: 'normal',
     bright: true,
     keepOn: true,
     dirty: false,
-    clockTimer: null
+    clockTimer: null,
+    l1Top: G1,
+    s1Top: G1 + 24,
+    l2Top: G2,
+    s2Top: G2 + 24,
+    l3Top: G3,
+    s3Top: G3 + 24,
+    fxTop: FX_TOP,
+    goTop: GO_TOP
   },
   onShow() {
     this.clock = g.time.formatClock(new Date())
@@ -85,7 +110,9 @@ export default life({
       const cfg = g.kv.get('fluoroCfg', null)
       if (cfg && typeof cfg === 'object') {
         if (cfg.interval === 240 || cfg.interval === 120 || cfg.interval === 60) this.interval = cfg.interval
-        if (cfg.style === 'normal' || cfg.style === 'smooth') this.fxStyle = cfg.style
+        // 兼容旧缓存值：早期版本用 'smooth' 表示普通（平滑过渡）
+        if (cfg.style === 'flash') this.fxStyle = 'flash'
+        else if (cfg.style === 'normal' || cfg.style === 'smooth') this.fxStyle = 'normal'
         if (typeof cfg.bright === 'boolean') this.bright = cfg.bright
         if (typeof cfg.keepOn === 'boolean') this.keepOn = cfg.keepOn
       }

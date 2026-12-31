@@ -47,7 +47,7 @@ import g from '../../utils/g'
 import device from '@system.device'
 import life from '../../utils/pageLife'
 import textMetrics from '../../utils/textMetrics'
-import { SCREEN, SAFE } from '../../common/layout.js'
+import { SCREEN, SAFE, SHAPE } from '../../common/layout.js'
 
 // 两个页签的行数据放模块级（本页同时只有一个实例）：
 // Vela 页面对象不允许 data 与 private 并存，且异步回调要读最新数组，
@@ -58,7 +58,7 @@ let sysRows = []
 const TOP = SAFE.contentTop || 92
 const BOT = SAFE.contentBottom || 466
 // 行区视口高：非圆屏卡片固定 354（扣 padding 16 + 页签 26 = 312）；圆屏卡片随屏高物化（再扣 6 底缝）
-const LIST_H = (BOT - TOP) < 340 ? Math.max(80, BOT - TOP - 48) : 312
+const LIST_H = SHAPE === 'circle' ? Math.max(80, BOT - TOP - 48) : 312
 // .v 的 CSS 宽随 profile 替换：band9 80 / pro336 224 / rw432 300，其余 100（圆屏不替换）
 const VAL_W = SCREEN.w === 192 ? 80 : SCREEN.w === 336 ? 224 : SCREEN.w === 432 ? 300 : 100
 const VAL_FONT = 14
@@ -128,7 +128,7 @@ function newSysRows() {
     { k: '系统版本号', v: '—' },
     { k: '平台版本', v: '—' },
     { k: '平台版本号', v: '—' },
-    { k: 'API 支援', v: '—' },
+    { k: 'API 支持', v: '—' },
     { k: '平台', v: '—' },
     { k: '架构', v: '—' },
     { k: '编译版本', v: '—' },
@@ -233,10 +233,15 @@ export default life({
         sysRows[3] = { k: '平台版本', v: val(d.platformVersionName) }
         sysRows[4] = { k: '平台版本号', v: val(d.platformVersionCode) }
         const api = d.APILevel !== undefined && d.APILevel !== null ? d.APILevel : d.apiLevel
-        sysRows[5] = { k: 'API 支援', v: val(api) }
+        sysRows[5] = { k: 'API 支持', v: val(api) }
         page.sync()
       },
-      fail: () => {}
+      fail: () => {
+        if (!page.$valid) return
+        devRows[0] = { k: '设备类型', v: '—' }
+        sysRows[0] = { k: '系统', v: '—' }
+        page.sync()
+      }
     })
     device.getDeviceId({
       success: (d) => {

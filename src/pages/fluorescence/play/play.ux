@@ -37,15 +37,16 @@ let offset = 0
 
 export default life({
   data: {
-    color: '#FF0000',
+    color: PALETTE[0],
     paused: false,
     interval: 120,
+    // normal = 普通（原有平滑色相渐变，默认）；flash = 快闪（7 色高饱和跳变）
     fxStyle: 'normal',
     ready: false
   },
-  /** 当前效果使用的色表：普通 = 7 色快闪；平滑过渡 = 原 36 色色相渐变 */
+  /** 当前效果使用的色表：普通（默认）= 原 36 色色相渐变；快闪 = 7 色高饱和跳变 */
   palette() {
-    return this.fxStyle === 'smooth' ? PALETTE : FLASH_COLORS
+    return this.fxStyle === 'flash' ? FLASH_COLORS : PALETTE
   },
   onShow() {
     // 配置由设置页 push 前写入 fluoroState（globalThis，同步读），规避 KV 异步竞态。
@@ -64,7 +65,7 @@ export default life({
   },
   applyCfg(cfg) {
     if (cfg.interval === 240 || cfg.interval === 120 || cfg.interval === 60) this.interval = cfg.interval
-    this.fxStyle = cfg.style === 'smooth' ? 'smooth' : 'normal'
+    this.fxStyle = cfg.style === 'flash' ? 'flash' : 'normal'
     offset = 0
     g.screen.enter({ bright: cfg.bright !== false, keepOn: cfg.keepOn !== false })
     this.start()
@@ -86,7 +87,7 @@ export default life({
     if (offset >= list.length) offset = 0
     this.color = list[offset]
     timer = setInterval(() => {
-      const cur = this.fxStyle === 'smooth' ? PALETTE : FLASH_COLORS
+      const cur = this.fxStyle === 'flash' ? FLASH_COLORS : PALETTE
       offset = (offset + 1) % cur.length
       this.color = cur[offset]
     }, this.interval)

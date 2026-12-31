@@ -24,19 +24,20 @@ export function hsl(h, s, l) {
   return '#' + to(r) + to(g) + to(b)
 }
 
-/** 36 色循环调色板（平滑过渡：相邻色仅差 10° 色相，渐变柔和） */
+/** 普通模式的 36 色循环调色板（相邻色仅差 10° 色相，渐变柔和） */
 export const PALETTE = []
 for (let i = 0; i < 36; i++) PALETTE.push(hsl((i * 10) % 360, 0.92, 0.56))
 
 /**
- * 普通快闪 7 色（移植自 Smart Box 荧光棒：高饱和七色大跨度跳变，更闪）。
+ * 快闪模式 7 色（移植自 Smart Box 荧光棒：高饱和七色大跨度跳变，更闪）。
  * 顺序与原应用一致：红 → 橙 → 黄 → 绿 → 青 → 蓝 → 紫。
  */
 export const FLASH_COLORS = ['#FF0000', '#FF7F00', '#FFFF00', '#00FF00', '#00FFFF', '#0000FF', '#7700FF']
 
-/** 一个完整循环的毫秒数（每色 interval 毫秒） */
-export function cycleMs(interval) {
-  return interval * PALETTE.length
+/** 一个完整循环的毫秒数（每色 interval 毫秒）；style 缺省按普通（平滑）色表 */
+export function cycleMs(interval, style) {
+  const count = style === 'flash' ? FLASH_COLORS.length : PALETTE.length
+  return interval * count
 }
 
 export default { PALETTE, FLASH_COLORS, hsl, cycleMs }

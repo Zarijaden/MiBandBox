@@ -20,7 +20,7 @@
         </div>
         <div class="card c3 obsidianCard">
           <text class="f cLabel">今天还剩</text>
-          <text class="f big" style="font-size: {{ todayFont }}px;">{{ todayText }}</text>
+          <text class="f big">{{ todayText }}</text>
           <div class="bar"><div class="fill" style="width: {{ dayPercent }}%;"></div></div>
           <text class="f sub">今天已过去 {{ dayPercent }}%</text>
         </div>
@@ -75,7 +75,6 @@
 import g from '../../utils/g'
 import remain from '../../utils/timeRemain'
 import life from '../../utils/pageLife'
-import { SAFE } from '../../common/layout.js'
 
 // 上一帧的展示值快照：每秒算一次全量，只把「值变了」的字段写回 ViewModel。
 // 绝不能拿时间单位（小时/天）当刷新判据 —— 「本小时还剩」是 MM:SS、「本周已过去」
@@ -92,8 +91,6 @@ export default life({
     hourText: '--:--',
     hourPercent: 0,
     todayText: '--:--:--',
-    // 「今天还剩」字号：按卡内可用宽自动收紧（band9 内容宽 154px 时 32px 会溢出成省略号）
-    todayFont: 32,
     dayPercent: 0,
     weekDays: 0,
     weekPercent: 0,
@@ -104,8 +101,6 @@ export default life({
   },
   onShow() {
     lastSnap = null
-    // HH:MM:SS 定宽 8 字符：可用宽 = 卡片宽 - 左右 padding 32；宽屏仍 32px，窄屏按字宽估算降字号防省略号
-    this.todayFont = remain.fitClockFont('00:00:00', SAFE.cardW - 32, 32)
     this.refresh()
     if (this.timer) clearInterval(this.timer)
     this.timer = setInterval(() => this.refresh(), 1000)

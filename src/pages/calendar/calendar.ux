@@ -62,6 +62,18 @@ import life from '../../utils/pageLife'
 
 const WEEK_NAMES = ['日', '一', '二', '三', '四', '五', '六']
 
+/** 农历日 → 月相名（按朔望月粗略分段，初一新月、十五前后满月） */
+function phaseNameOf(day) {
+  if (day === 1) return '新月'
+  if (day <= 6) return '娥眉月'
+  if (day <= 8) return '上弦月'
+  if (day <= 14) return '盈凸月'
+  if (day <= 16) return '满月'
+  if (day <= 22) return '亏凸月'
+  if (day <= 24) return '下弦月'
+  return '残月'
+}
+
 export default life({
   data: {
     _ck: null,
@@ -100,7 +112,7 @@ export default life({
     const lunar = lunarUtil.solarToLunar(this.year, this.month + 1, this.day)
     this.monthText = this.year + '年' + (this.month + 1) + '月'
     this.dateText = this.year + '年' + (this.month + 1) + '月' + this.day + '日'
-    this.lunarText = lunar ? lunar.text : '农历不可用'
+    this.lunarText = lunar ? (lunar.text + ' · ' + phaseNameOf(lunar.day)) : '农历不可用'
     this.weekText = g.time.weekdayName(d) + '  第' + calendar.isoWeek(d) + '周'
     this.cells = calendar.buildMonthCells(this.year, this.month, this.day, new Date())
   },

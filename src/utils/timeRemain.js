@@ -101,38 +101,4 @@ export function changed(prev, next, key) {
   return prev[key] !== next[key]
 }
 
-
-/**
- * 让定宽单行时间串（如 今天还剩 HH:MM:SS）永远塞进可用宽度的字号。
- *
- * 为什么不用固定 32px：窄屏机型（band9 内容宽 154px）或系统字体字宽偏大时，
- * 8 个字符会超出文本框触发 text-overflow: ellipsis（用户反馈「今天还剩」后面变省略号）。
- * 字宽取偏保守档（数字 0.72em、冒号 0.38em，均向上取整），从 maxFont 递减试到能放下为止。
- * 纯函数，不依赖 View，Node 可直接测（tools 里已有引用此工具的测试）。
- *
- * @param {string} text 时间串（':' 按冒号算，其余按数字算）
- * @param {number} maxW 文本框内可用宽度（px）
- * @param {number} maxFont 设计字号上限（px）
- * @returns {number} 能完整放下的最大整数 px 字号（最小 1）
- */
-const DIGIT_EM = 0.72
-const COLON_EM = 0.38
-
-export function fitClockFont(text, maxW, maxFont) {
-  const s = String(text == null ? '' : text)
-  let digits = 0
-  let colons = 0
-  for (let i = 0; i < s.length; i++) {
-    if (s.charCodeAt(i) === 58) colons++
-    else digits++
-  }
-  const widthAt = (f) => digits * Math.ceil(f * DIGIT_EM) + colons * Math.ceil(f * COLON_EM)
-  const cap = maxFont > 0 ? Math.floor(maxFont) : 32
-  const limit = maxW > 0 ? maxW : 174
-  for (let f = cap; f >= 1; f--) {
-    if (widthAt(f) <= limit) return f
-  }
-  return 1
-}
-
-export default { FIELDS, snapshot, changed, fitClockFont }
+export default { FIELDS, snapshot, changed }
